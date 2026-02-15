@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TERMINAL ACCESS</title>
+    <style>
+        body {
+            background-color: #000;
+            color: #00ff41;
+            font-family: "Courier New", Courier, monospace;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none; 
+        }
+        .container {
+            border: 1px solid #00ff41;
+            padding: 30px 15px;
+            background: #000;
+            width: 85%;
+            max-width: 400px;
+            box-shadow: 0 0 20px #00ff41;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+        #global-timer {
+            color: #ff0000;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px #ff0000;
+        }
+        .page { display: none; width: 100%; text-align: center; }
+        .active { display: block; }
+        h2 { font-size: 0.95rem; line-height: 1.6; margin-bottom: 20px; }
+        
+        /* 密码正确提示样式 */
+        #pw-status {
+            color: #00ff41;
+            font-weight: bold;
+            margin-bottom: 10px;
+            height: 20px;
+        }
+
+        .btn-group { 
+            display: flex; 
+            justify-content: center;
+            gap: 20px;
+            min-height: 80px;
+            width: 100%;
+        }
+        button { 
+            border: none; 
+            width: 90px; 
+            height: 38px;
+            cursor: pointer; 
+            font-weight: bold;
+            font-size: 14px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #yes-btn { background: #008f11; color: #000; }
+        #no-btn { background: #007bff; color: #fff; border: 1px solid #0056b3; }
+        
+        #final-enter-btn { 
+            background: #ff0000; 
+            color: #fff; 
+            width: 160px; 
+            height: 45px;
+            margin: 10px auto; 
+            font-size: 18px;
+            box-shadow: 0 0 15px #ff0000;
+            display: none; 
+        }
+
+        input { 
+            background: #000; border: 1px solid #00ff41; color: #00ff41; 
+            padding: 10px; margin: 15px auto; text-align: center;
+            width: 80%; display: block; font-size: 22px; outline: none;
+        }
+        .scary-text { color: #ff0000; font-size: 32px; font-weight: bold; }
+        .clown-icon { font-size: 80px; margin: 10px 0; }
+        .critical { animation: blink 0.3s infinite alternate; }
+        @keyframes blink { from { opacity: 1; } to { opacity: 0.1; } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="global-timer">距离系统锁死: 15s</div>
+
+        <div id="q-box" class="page active">
+            <h2 id="question">警告：检测到当前操作涉嫌违反《全球网络主权防御公约》，确认继续？</h2>
+            <div class="btn-group">
+                <button id="yes-btn" onclick="handleYes()">是</button>
+                <button id="no-btn" onmouseover="moveBtn(event)" ontouchstart="moveBtn(event)" onclick="return false;">否</button>
+            </div>
+        </div>
+
+        <div id="login-screen" class="page">
+            <h2 style="color: #ff0000;">CRITICAL STATUS<br>请输入 6 位中止密钥</h2>
+            <div id="pw-status"></div> <input type="tel" id="pw" placeholder="******" maxlength="6" oninput="checkCode()">
+            <button id="confirm-btn" onclick="checkCode()" style="margin: 0 auto; width: 120px; background:#222; color:#00ff41; border:1px solid #00ff41;">校验密钥</button>
+            <button id="final-enter-btn" onclick="runPrank()">ENTER</button>
+        </div>
+
+        <div id="prank-screen" class="page">
+            <div class="scary-text">你被骗了！</div>
+            <div class="clown-icon">🤡</div>
+            <p>15 秒时间到！<br>刚才是不是很紧张？</p>
+            <button onclick="location.reload()" style="margin: 20px auto; width: 100px; background: #00ff41; color:#000;">重来</button>
+        </div>
+    </div>
+
+    <audio id="music" preload="auto">
+        <source src="https://www.myinstants.com/media/sounds/rick-rolled.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        let step = 1;
+        let timeLeft = 15;
+        let prankTriggered = false;
+        const correctCode = "492107"; 
+
+        const countdown = setInterval(() => {
+            if (prankTriggered) return;
+            timeLeft--;
+            const timerDisplay = document.getElementById('global-timer');
+            timerDisplay.innerText = `距离系统锁死: ${timeLeft}s`;
+
+            if (timeLeft <= 5) timerDisplay.classList.add('critical');
+            if (timeLeft <= 0) {
+                clearInterval(countdown);
+                runPrank(); 
+            }
+        }, 1000);
+
+        function handleYes() {
+            if (step < 3) {
+                step++;
+                const qs = ["", "风险提示：系统将自动获取您的硬件 ID 并同步至云端，确认继续？", "检测到异常操作！点击 Enter 继续，点击 Exit 立即退出。"];
+                document.getElementById('question').innerText = qs[step - 1];
+                if (step === 3) {
+                    document.getElementById('yes-btn').innerText = "Enter";
+                    document.getElementById('no-btn').innerText = "Exit";
+                    document.getElementById('no-btn').style.background = "#ff1111"; 
+                }
+                resetNoBtn();
+            } else {
+                showPage('login-screen');
+            }
+        }
+
+        // 校验密钥函数
+        function checkCode() {
+            const inputVal = document.getElementById('pw').value;
+            const statusDiv = document.getElementById('pw-status');
+            
+            if (inputVal === correctCode) {
+                statusDiv.innerText = "密码正确"; // 成功提示
+                document.getElementById('confirm-btn').style.display = 'none';
+                document.getElementById('pw').style.display = 'none';
+                document.getElementById('final-enter-btn').style.display = 'flex';
+            } else {
+                statusDiv.innerText = ""; // 输错或未输完时保持空白
+            }
+        }
+
+        function runPrank() {
+            if (prankTriggered) return;
+            prankTriggered = true;
+            clearInterval(countdown);
+            const music = document.getElementById('music');
+            music.play();
+            document.getElementById('global-timer').style.display = 'none';
+            showPage('prank-screen');
+        }
+
+        function showPage(pageId) {
+            const pages = document.querySelectorAll('.page');
+            pages.forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+        }
+
+        function moveBtn(e) {
+            if (e.cancelable) e.preventDefault();
+            const noBtn = document.getElementById('no-btn');
+            noBtn.style.position = 'fixed';
+            const x = Math.random() * (window.innerWidth - 100);
+            const y = Math.random() * (window.innerHeight - 50);
+            noBtn.style.left = x + 'px';
+            noBtn.style.top = y + 'px';
+        }
+
+        function resetNoBtn() {
+            const noBtn = document.getElementById('no-btn');
+            noBtn.style.position = 'relative';
+            noBtn.style.left = '0';
+            noBtn.style.top = '0';
+        }
+    </script>
+</body>
+</html>
